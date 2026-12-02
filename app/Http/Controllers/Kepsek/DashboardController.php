@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Journal;
 use App\Models\ModulAjar;
 use App\Models\Attendance;
+use App\Models\Jadwal;
+use App\Models\CoverJurnal;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -13,29 +15,56 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $hariIni = Carbon::now()->format('Y-m-d');
+        $hariIni = Carbon::now();
+        $tanggalHariIni = $hariIni->format('Y-m-d');
 
-        // 1. Statistik
-        $totalJurnal = Journal::count();
-        $totalBahanAjar = ModulAjar::count();
-        $jurnalHariIni = Journal::where('tanggal', $hariIni)->count();
-        $belumDivalidasi = Journal::where('status_validasi', 'belum_valid')->count();
+        // Mapping Hari
+        $hariMap = [
+            'monday' => 'senin', 'tuesday' => 'selasa', 'wednesday' => 'rabu',
+            'thursday' => 'kamis', 'friday' => 'jumat', 'saturday' => 'sabtu', 'sunday' => 'minggu'
+        ];
+        $namaHari = $hariMap[strtolower($hariIni->format('l'))] ?? strtolower($hariIni->format('l'));
 
-        // 2. Ambil 10 Jurnal Terbaru
+        // 🔧 1. Cari Cover Jurnal yang sedang aktif berdasarkan Jadwal Hari Ini
+        $jadwalHariIni = Jadwal::where('hari', $namaHari)->first();
+        $coverAktifId = $jadwalHariIni ? $jadwalHariIni->cover_jurnal_id : null;
+
+        // 🔧 2. Statistik Dasar (Difilter berdasarkan Cover Jurnal Aktif)
+        if ($coverAktifId) {
+            $totalJurnal = Journal::where('cover_jurnal_id', $coverAktifId)->count();
+            $jurnalHariIni = Journal::where('cover_jurnal_id', $coverAktifId)->where('tanggal', $tanggalHariIni)->count();
+            $belumDivalidasi = Journal::where('cover_jurnal_id', $coverAktifId)->where('status_validasi', 'belum_valid')->count();
+        } else {
+            // Jika tidak ada jadwal hari ini (misal hari minggu), tampilkan 0
+            $totalJurnal = 0;
+            $jurnalHariIni = 0;
+            $belumDivalidasi = 0;
+        }
+        
+        $totalBahanAjar = ModulAjar::count(); // Bahan ajar mungkin tidak terikat cover, jadi biarkan total
+
+        // 🔧 3. Ambil 10 Jurnal Terbaru (Khusus Semester Aktif)
         $jurnals = Journal::with(['guru.user', 'kelas', 'jadwal.mataPelajaran'])
+                          ->when($coverAktifId, function ($query) use ($coverAktifId) {
+                              return $query->where('cover_jurnal_id', $coverAktifId);
+                          })
                           ->orderBy('tanggal', 'desc')
                           ->orderBy('created_at', 'desc')
                           ->take(10)
                           ->get();
 
-        // 3. Data Grafik Absensi (4 Minggu Terakhir)
+        // 4. Data Grafik Absensi (4 Minggu Terakhir)
         $chartData = [];
         for ($i = 3; $i >= 0; $i--) {
-            $startOfWeek = Carbon::now()->subWeeks($i)->startOfWeek();
-            $endOfWeek = Carbon::now()->subWeeks($i)->endOfWeek();
+            $startOfWeek = $hariIni->copy()->subWeeks($i)->startOfWeek();
+            $endOfWeek = $hariIni->copy()->subWeeks($i)->endOfWeek();
 
+            // 🔧 Filter Absensi berdasarkan Jurnal di Cover Aktif
             $absen = Attendance::join('journal', 'attendances.journal_id', '=', 'journal.id')
                                ->whereBetween('journal.tanggal', [$startOfWeek, $endOfWeek])
+                               ->when($coverAktifId, function ($query) use ($coverAktifId) {
+                                   return $query->where('journal.cover_jurnal_id', $coverAktifId);
+                               })
                                ->select(
                                    DB::raw('SUM(CASE WHEN attendances.status_kehadiran = "hadir" THEN 1 ELSE 0 END) as hadir'),
                                    DB::raw('SUM(CASE WHEN attendances.status_kehadiran = "sakit" THEN 1 ELSE 0 END) as sakit'),

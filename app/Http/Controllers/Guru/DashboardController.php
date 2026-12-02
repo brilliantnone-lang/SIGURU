@@ -6,9 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Guru;
 use App\Models\Jadwal;
 use App\Models\Journal;
-use App\Models\KalenderAkademik;
-use App\Models\CoverJurnal;
-use App\Models\EventSekolah;
+use App\Models\CoverJurnal; // Tetap dipanggil untuk jaga-jaga
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -25,8 +23,11 @@ class DashboardController extends Controller
         $tanggalHariIni = $hariIni->format('Y-m-d');
         $namaHari = strtolower($hariIni->locale('id')->translatedFormat('l'));
 
-        // 1. Jadwal Hari Ini
-        $jadwalHariIni = Jadwal::with(['kelas', 'mataPelajaran'])
+        // ============================================================
+        // 1. JADWAL & JURNAL HARI INI
+        // ============================================================
+        // 🔧 Ambil jadwal hari ini BESERTA data Cover Jurnal-nya
+        $jadwalHariIni = Jadwal::with(['kelas', 'mataPelajaran', 'coverJurnal'])
             ->where('guru_id', $guru->id)
             ->where('hari', $namaHari)
             ->orderBy('jam_mulai_ke')
@@ -37,87 +38,92 @@ class DashboardController extends Controller
             ->pluck('jadwal_id')
             ->toArray();
 
-        // 2. HITUNG TARGET DINAMIS (Mulai Semester s/d HARI INI)
-        $kalenderAktif = KalenderAkademik::getKalenderAktif();
-        $totalTargetSampaiHariIni = 0;
-        $totalJurnalSampaiHariIni = 0;
-        $coverAktifId = null;
-
-        if ($kalenderAktif) {
-            $coverAktif = CoverJurnal::where('tahun_ajaran', $kalenderAktif->tahun_ajaran)
-                ->where('semester', $kalenderAktif->semester)
-                ->first();
-            if ($coverAktif) {
-                $coverAktifId = $coverAktif->id;
-
-                $mulai = Carbon::parse($kalenderAktif->tanggal_mulai);
-                // Ambil tanggal paling akhir antara hari ini dan tanggal selesai semester
-                // Tapi kita hanya hitung sampai hari ini saja.
-                $batasAkhir = $hariIni->copy();
-
-                // Jika hari ini melebihi semester, pakai tanggal selesai semester
-                if ($batasAkhir->gt(Carbon::parse($kalenderAktif->tanggal_selesai))) {
-                    $batasAkhir = Carbon::parse($kalenderAktif->tanggal_selesai);
-                }
-
-                // Hitung total pertemuan dari mulai semester s/d hari ini
-                $semuaJadwalGuru = Jadwal::where('guru_id', $guru->id)->get();
-
-                foreach ($semuaJadwalGuru as $jadwal) {
-                    $hariJadwal = $jadwal->hari;
-                    $indexHari = [
-                        'senin' => 1,
-                        'selasa' => 2,
-                        'rabu' => 3,
-                        'kamis' => 4,
-                        'jumat' => 5,
-                        'sabtu' => 6
-                    ][$hariJadwal] ?? 1;
-
-                    $jumlahMinggu = 0;
-                    $current = $mulai->copy();
-                    while ($current->lte($batasAkhir)) {
-                        if ($current->dayOfWeek === $indexHari) {
-                            $jumlahMinggu++;
-                        }
-                        $current->addDay();
-                    }
-                    $totalTargetSampaiHariIni += $jumlahMinggu;
-                }
-
-                // Hitung jurnal yang SUDAH diisi dari awal semester s/d hari ini
-                $totalJurnalSampaiHariIni = Journal::where('guru_id', $guru->id)
-                    ->where('cover_jurnal_id', $coverAktifId)
-                    ->where('tanggal', '<=', $tanggalHariIni)
-                    ->count();
-            }
-        }
-
-        // 3. Statistik
         $totalJadwalHariIni = $jadwalHariIni->count();
         $totalJurnalHariIni = count($jurnalHariIni);
 
-        // 4. Pengingat — SEMUA jadwal terlewat dari awal semester s/d kemarin
+        // ============================================================
+        // 2. HITUNG TARGET DINAMIS (Berdasarkan Cover di Jadwal Hari Ini)
+        // ============================================================
+        $totalTargetSampaiHariIni = 0;
+        $totalJurnalSampaiHariIni = 0;
+
+        // Ambil Cover Jurnal pertama yang ditemukan dari jadwal hari ini (sebagai acuan semester)
+        $jadwalPertama = $jadwalHariIni->first();
+        $coverAktif = $jadwalPertama ? $jadwalPertama->coverJurnal : null;
+
+        if ($coverAktif) {
+            $coverAktifId = $coverAktif->id;
+
+            $mulai = Carbon::parse($coverAktif->tanggal_mulai)->startOfDay();
+            $batasAkhir = $hariIni->copy()->endOfDay();
+
+            $selesaiCover = Carbon::parse($coverAktif->tanggal_selesai)->endOfDay();
+            if ($batasAkhir->gt($selesaiCover)) {
+                $batasAkhir = $selesaiCover;
+            }
+
+            // Hanya hitung jadwal yang terikat dengan Cover Aktif ini
+            $semuaJadwalGuru = Jadwal::where('guru_id', $guru->id)
+                ->where('cover_jurnal_id', $coverAktifId)
+                ->get();
+
+            foreach ($semuaJadwalGuru as $jadwal) {
+                $hariJadwal = strtolower($jadwal->hari);
+                
+                // Carbon dayOfWeek: 1=Senin, 2=Selasa, 3=Rabu...
+                $indexHari = [
+                    'senin' => 1, 'selasa' => 2, 'rabu' => 3,
+                    'kamis' => 4, 'jumat' => 5, 'sabtu' => 6
+                ][$hariJadwal] ?? null;
+
+                if ($indexHari === null) continue;
+
+                // Looping hitung jumlah hari dari mulai semester s/d hari ini
+                $jumlahMinggu = 0;
+                $current = $mulai->copy();
+                
+                while ($current->lte($batasAkhir)) {
+                    if ($current->dayOfWeek === $indexHari) {
+                        $jumlahMinggu++;
+                    }
+                    $current->addDay();
+                }
+                
+                $totalTargetSampaiHariIni += $jumlahMinggu;
+            }
+
+            // Hitung jurnal yang SUDAH diisi
+            $totalJurnalSampaiHariIni = Journal::where('guru_id', $guru->id)
+                ->where('cover_jurnal_id', $coverAktifId)
+                ->where('tanggal', '<=', $tanggalHariIni)
+                ->count();
+        }
+
+        // ============================================================
+        // 3. PENGINGAT — Berdasarkan Cover Jurnal
+        // ============================================================
         $pengingat = collect();
 
-        if ($kalenderAktif) {
-            $mulaiSemester = Carbon::parse($kalenderAktif->tanggal_mulai);
-            $kemarin = $hariIni->copy()->subDay();
+        if ($coverAktif) {
+            $mulaiSemester = Carbon::parse($coverAktif->tanggal_mulai)->startOfDay();
+            $kemarin = $hariIni->copy()->subDay()->endOfDay();
             $batasAkhir = $kemarin;
+
+            $selesaiCover = Carbon::parse($coverAktif->tanggal_selesai)->endOfDay();
+            if ($batasAkhir->gt($selesaiCover)) {
+                $batasAkhir = $selesaiCover;
+            }
 
             if ($mulaiSemester->lte($batasAkhir)) {
                 $semuaJadwalGuru = Jadwal::with(['kelas', 'mataPelajaran'])
                     ->where('guru_id', $guru->id)
+                    ->where('cover_jurnal_id', $coverAktifId)
                     ->get();
 
                 foreach ($semuaJadwalGuru as $jadwal) {
                     $indexHari = [
-                        'senin' => 1,
-                        'selasa' => 2,
-                        'rabu' => 3,
-                        'kamis' => 4,
-                        'jumat' => 5,
-                        'sabtu' => 6,
+                        'senin' => 1, 'selasa' => 2, 'rabu' => 3,
+                        'kamis' => 4, 'jumat' => 5, 'sabtu' => 6,
                     ][strtolower($jadwal->hari)] ?? null;
 
                     if (!$indexHari) continue;

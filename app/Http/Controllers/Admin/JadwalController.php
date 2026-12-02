@@ -7,14 +7,15 @@ use App\Models\Jadwal;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\MataPelajaran;
+use App\Models\CoverJurnal; // 🔧 TAMBAH IMPORT INI
 use Illuminate\Http\Request;
 
 class JadwalController extends Controller
 {
     public function index()
     {
-        // Ambil data jadwal beserta relasinya
-        $jadwal = Jadwal::with(['guru.user', 'kelas', 'mataPelajaran'])
+        // 🔧 Tambahkan with('coverJurnal') agar bisa menampilkan nama semester di tabel
+        $jadwal = Jadwal::with(['guru.user', 'kelas', 'mataPelajaran', 'coverJurnal'])
             ->orderByRaw("FIELD(hari, 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu')")
             ->orderBy('jam_mulai_ke', 'asc')
             ->get();
@@ -27,13 +28,17 @@ class JadwalController extends Controller
         $guru = Guru::with('user')->get();
         $kelas = Kelas::all();
         $mataPelajaran = MataPelajaran::all();
+        
+        // 🔧 TAMBAH INI: Ambil data cover jurnal
+        $covers = CoverJurnal::orderBy('tahun_ajaran', 'desc')->get();
 
-        return view('admin.tambah-pengajaran', compact('guru', 'kelas', 'mataPelajaran'));
+        return view('admin.tambah-pengajaran', compact('guru', 'kelas', 'mataPelajaran', 'covers'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
+            'cover_jurnal_id' => 'required|exists:cover_jurnal,id', // 🔧 Validasi Cover
             'guru_id' => 'required|exists:guru,id',
             'kelas_id' => 'required|exists:kelas,id',
             'mata_pelajaran_id' => 'required|exists:mata_pelajaran,id',
@@ -54,8 +59,11 @@ class JadwalController extends Controller
         $guru = Guru::with('user')->get();
         $kelas = Kelas::all();
         $mataPelajaran = MataPelajaran::all();
+        
+        // 🔧 TAMBAH INI: Ambil data cover jurnal
+        $covers = CoverJurnal::orderBy('tahun_ajaran', 'desc')->get();
 
-        return view('admin.edit-pengajaran', compact('jadwal', 'guru', 'kelas', 'mataPelajaran'));
+        return view('admin.edit-pengajaran', compact('jadwal', 'guru', 'kelas', 'mataPelajaran', 'covers'));
     }
 
     public function update(Request $request, $id)
@@ -63,6 +71,7 @@ class JadwalController extends Controller
         $jadwal = Jadwal::findOrFail($id);
 
         $request->validate([
+            'cover_jurnal_id' => 'required|exists:cover_jurnal,id', // 🔧 Validasi Cover
             'guru_id' => 'required|exists:guru,id',
             'kelas_id' => 'required|exists:kelas,id',
             'mata_pelajaran_id' => 'required|exists:mata_pelajaran,id',

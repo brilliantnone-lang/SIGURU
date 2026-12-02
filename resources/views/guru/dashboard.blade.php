@@ -150,7 +150,7 @@
                         </td>
                         <td>{{ $p->mapel }}</td>
                         <td>
-                            <a href="{{ route('guru.tambah-jurnal', ['jadwal_id' => $p->jadwal_id, 'tanggal' => $p->tanggal]) }}"
+                            <a href="{{ route('guru.tambah-jurnal', ['tanggal' => $p->tanggal ?? date('Y-m-d'), 'jadwal_id' => $p->jadwal_id ?? $p->id]) }}"
                                 class="reminder-fill-btn">
                                 Isi Jurnal <i class="bi bi-arrow-right"></i>
                             </a>

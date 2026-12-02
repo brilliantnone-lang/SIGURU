@@ -30,6 +30,8 @@ class CoverJurnalController extends Controller
             'nama_sekolah' => 'required|string|max:255',
             'tahun_ajaran' => 'required|string|max:20',
             'semester' => 'required|in:Ganjil,Genap',
+            'tanggal_mulai' => 'required|date',          // Validasi Baru
+            'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai', // Validasi Baru
             'nama_kepsek' => 'required|string|max:255',
             'nip_kepsek' => 'required|string|max:30',
             'logo' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
@@ -39,6 +41,12 @@ class CoverJurnalController extends Controller
 
         $data = $request->all();
         $data['admin_id'] = $admin->id;
+        
+        // Logika Checkbox Aktif
+        $data['is_aktif'] = $request->has('is_aktif') ? true : false;
+        if ($data['is_aktif']) {
+            CoverJurnal::query()->update(['is_aktif' => false]); // Matikan semua cover
+        }
 
         if ($request->hasFile('logo')) {
             $data['logo'] = $request->file('logo')->store('logo-sekolah', 'public');
@@ -53,10 +61,7 @@ class CoverJurnalController extends Controller
 
     public function edit($id)
     {
-        // Cari data cover secara manual berdasarkan ID
         $cover = CoverJurnal::findOrFail($id);
-
-        // Kirim ke view
         return view('admin.edit-cover', compact('cover'));
     }
 
@@ -66,6 +71,8 @@ class CoverJurnalController extends Controller
             'nama_sekolah' => 'required|string|max:255',
             'tahun_ajaran' => 'required|string|max:20',
             'semester' => 'required|in:Ganjil,Genap',
+            'tanggal_mulai' => 'required|date',          // Validasi Baru
+            'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai', // Validasi Baru
             'nama_kepsek' => 'required|string|max:255',
             'nip_kepsek' => 'required|string|max:30',
             'logo' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
@@ -73,6 +80,12 @@ class CoverJurnalController extends Controller
 
         $cover = CoverJurnal::findOrFail($id);
         $data = $request->all();
+        
+        // Logika Checkbox Aktif
+        $data['is_aktif'] = $request->has('is_aktif') ? true : false;
+        if ($data['is_aktif']) {
+            CoverJurnal::where('id', '!=', $cover->id)->update(['is_aktif' => false]); // Matikan cover lain
+        }
 
         if ($request->hasFile('logo')) {
             if ($cover->logo && Storage::disk('public')->exists($cover->logo)) {
@@ -90,7 +103,6 @@ class CoverJurnalController extends Controller
 
     public function destroy($id)
     {
-        // Cari data berdasarkan ID secara manual
         $cover = CoverJurnal::find($id);
 
         if (!$cover) {
@@ -99,18 +111,15 @@ class CoverJurnalController extends Controller
         }
 
         try {
-            // Hapus logo jika ada
             if ($cover->logo && Storage::disk('public')->exists($cover->logo)) {
                 Storage::disk('public')->delete($cover->logo);
             }
 
-            // Proses hapus
             $cover->delete();
 
             return redirect()->route('admin.data-cover.index')
                 ->with('success', 'Cover Jurnal berhasil dihapus!');
         } catch (\Exception $e) {
-            // Jika gagal karena Foreign Key atau error lain, tampilkan pesan aslinya
             return redirect()->route('admin.data-cover.index')
                 ->with('error', 'Gagal menghapus: ' . $e->getMessage());
         }

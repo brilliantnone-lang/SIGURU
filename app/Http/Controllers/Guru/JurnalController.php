@@ -69,12 +69,9 @@ class JurnalController extends Controller
             $jadwalDipilih = $jadwalTersedia->firstWhere('id', $request->jadwal_id);
         }
 
-        $kalenderAktif = KalenderAkademik::getKalenderAktif();
         $coverAktif = null;
-        if ($kalenderAktif) {
-            $coverAktif = CoverJurnal::where('tahun_ajaran', $kalenderAktif->tahun_ajaran)
-                ->where('semester', $kalenderAktif->semester)
-                ->first();
+        if ($jadwalDipilih) {
+            $coverAktif = $jadwalDipilih->coverJurnal;
         }
 
         $gurus = Guru::with('user')->where('id', '!=', $guru->id)->get();
@@ -107,19 +104,16 @@ class JurnalController extends Controller
             'jenis_penggantian'   => 'nullable|in:saya_digantikan,saya_menggantikan',
         ]);
 
-        $kalenderAktif = KalenderAkademik::getKalenderAktif();
-        if (!$kalenderAktif) {
-            return redirect()->back()->withInput()->with('error', 'Belum ada Kalender Akademik aktif.');
+        // Ambil Jadwal beserta data Cover Jurnal-nya
+        $jadwal = Jadwal::with('coverJurnal')->findOrFail($request->jadwal_id);
+
+        // Validasi: Pastikan Admin sudah mengatur Cover Jurnal untuk jadwal ini
+        if (!$jadwal->coverJurnal) {
+            return redirect()->back()->withInput()->with('error', 'Admin belum mengatur Semester (Cover Jurnal) untuk jadwal ini. Silakan hubungi Admin.');
         }
 
-        $coverAktif = CoverJurnal::where('tahun_ajaran', $kalenderAktif->tahun_ajaran)
-            ->where('semester', $kalenderAktif->semester)
-            ->first();
-        if (!$coverAktif) {
-            return redirect()->back()->withInput()->with('error', 'Belum ada Cover Jurnal aktif.');
-        }
+        $coverAktif = $jadwal->coverJurnal;
 
-        $jadwal  = Jadwal::findOrFail($request->jadwal_id);
         $tanggal = $request->filled('tanggal')
             ? Carbon::parse($request->tanggal)->format('Y-m-d')
             : Carbon::now()->format('Y-m-d');
@@ -184,10 +178,15 @@ class JurnalController extends Controller
             'metode_absensi'      => $request->metode_absensi ?? 'otomatis',
         ]);
 
-        if ($statusPenggantian !== 'menunggu_diisi' && $request->has('absensi')) {
-            foreach ($request->absensi as $murid_id => $status) {
+        // 🔧 PERBAIKAN: Simpan Absensi Otomatis Set Hadir
+        if ($statusPenggantian !== 'menunggu_diisi') {
+            $semuaMurid = Murid::where('kelas_id', $jurnal->kelas_id)->pluck('id')->toArray();
+            
+            foreach ($semuaMurid as $idMurid) {
+                $status = $request->absensi[$idMurid] ?? 'hadir'; // Default: hadir
+                
                 Attendance::updateOrCreate(
-                    ['journal_id' => $jurnal->id, 'murid_id' => $murid_id],
+                    ['journal_id' => $jurnal->id, 'murid_id' => $idMurid],
                     ['status_kehadiran' => $status]
                 );
             }
@@ -279,7 +278,6 @@ class JurnalController extends Controller
         }
 
         // Cek hak akses
-        // Cek hak akses
         $guruPenggantiAktif = $jurnal->guru_pengganti_id
             ?? $jurnal->guru_digantikan_id;
 
@@ -299,8 +297,6 @@ class JurnalController extends Controller
             }
         }
 
-        // Validasi — pokok_bahasan & status_penyelesaian nullable
-        // (karena Siti yang edit jurnal penggantian tidak mengisi field ini)
         $request->validate([
             'pokok_bahasan'       => 'nullable|string',
             'status_penyelesaian' => 'nullable|in:selesai,belum_selesai',
@@ -326,8 +322,7 @@ class JurnalController extends Controller
             $data['keterangan'] = $request->keterangan;
         }
 
-        // 🔧 Siti (pemilik) boleh ubah guru_pendamping_id di jurnal penggantian
-        // 🔧 Siti (pemilik) boleh ubah guru_pendamping_id di jurnal penggantian
+        // Siti (pemilik) boleh ubah guru_pendamping_id di jurnal penggantian
         if ($jurnal->status_penggantian !== 'tidak_ada' && $jurnal->guru_id === $guru->id) {
             if ($request->filled('guru_pendamping_id')) {
                 $guruBaruId = $request->guru_pendamping_id;
@@ -341,18 +336,17 @@ class JurnalController extends Controller
                         $data['guru_digantikan_id'] = $guruBaruId;
                     }
 
-                    // 🔧 Kalau sebelumnya sudah diisi → status jadi 'belum_direvisi'
+                    // Kalau sebelumnya sudah diisi → status jadi 'belum_direvisi'
                     if ($jurnal->status_penggantian === 'selesai_diisi') {
                         $data['status_penggantian'] = 'belum_direvisi';
                     }
-                    // Kalau sebelumnya 'menunggu_diisi' → tetap 'menunggu_diisi'
                 }
             }
         }
 
         // Tandai selesai kalau guru pengganti submit
         $guruPenggantiAktif = $jurnal->guru_pengganti_id
-            ?? $jurnal->guru_digantikan_id; // untuk jenis 'saya_menggantikan'
+            ?? $jurnal->guru_digantikan_id;
 
         if (
             in_array($jurnal->status_penggantian, ['menunggu_diisi', 'belum_direvisi'])
@@ -374,13 +368,16 @@ class JurnalController extends Controller
 
         $jurnal->update($data);
 
-        if ($request->has('absensi')) {
-            foreach ($request->absensi as $murid_id => $status) {
-                Attendance::updateOrCreate(
-                    ['journal_id' => $jurnal->id, 'murid_id' => $murid_id],
-                    ['status_kehadiran' => $status]
-                );
-            }
+        // 🔧 PERBAIKAN: Simpan Absensi Otomatis Set Hadir (Saat Update)
+        $semuaMurid = Murid::where('kelas_id', $jurnal->kelas_id)->pluck('id')->toArray();
+        
+        foreach ($semuaMurid as $idMurid) {
+            $status = $request->absensi[$idMurid] ?? 'hadir'; // Default: hadir
+            
+            Attendance::updateOrCreate(
+                ['journal_id' => $jurnal->id, 'murid_id' => $idMurid],
+                ['status_kehadiran' => $status]
+            );
         }
 
         return redirect()

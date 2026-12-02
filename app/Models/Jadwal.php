@@ -15,6 +15,7 @@ class Jadwal extends Model
         'jam_mulai_ke',
         'jam_selesai_ke',
         'hari',
+        'cover_jurnal_id'
     ];
 
     public function guru()
@@ -41,5 +42,10 @@ class Jadwal extends Model
     public function getJumlahJamAttribute(): int
     {
         return $this->jam_selesai_ke - $this->jam_mulai_ke + 1;
+    }
+
+    public function coverJurnal()
+    {
+        return $this->belongsTo(CoverJurnal::class);
     }
 }

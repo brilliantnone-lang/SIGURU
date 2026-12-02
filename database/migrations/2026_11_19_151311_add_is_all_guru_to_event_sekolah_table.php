@@ -21,7 +21,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('event_sekolah', function (Blueprint $table) {
-            $table->dropColumn(['is_rutin', 'hari_rutin', 'is_all_guru']);
+            $table->dropColumn('is_all_guru');
         });
 
         Schema::table('event_sekolah', function (Blueprint $table) {

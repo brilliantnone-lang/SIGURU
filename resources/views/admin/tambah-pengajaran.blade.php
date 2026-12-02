@@ -21,6 +21,21 @@
                 </div>
             @endif
 
+            {{-- TAMBAHAN: PILIH SEMESTER (COVER) --}}
+            <div style="margin-bottom:20px; padding:15px; background:#eff9f4; border:1px solid #b9d9c8; border-radius:8px;">
+                <label style="display:block; font-weight:600; margin-bottom:7px; color:#0A4C2E;">Tahun Ajaran / Semester (Cover Jurnal) *</label>
+                <select name="cover_jurnal_id" required
+                    style="width:100%; padding:10px; border:1px solid #b9d9c8; border-radius:5px; background:#fff;">
+                    <option value="">-- Pilih Semester --</option>
+                    @foreach($covers ?? [] as $cover)
+                        <option value="{{ $cover->id }}" {{ old('cover_jurnal_id') == $cover->id ? 'selected' : '' }}>
+                            {{ $cover->tahun_ajaran }} - Semester {{ $cover->semester }}
+                        </option>
+                    @endforeach
+                </select>
+                <small style="color:#5D756B; display:block; margin-top:5px;">Pastikan Anda memilih semester yang tepat. Jurnal yang diinput guru akan otomatis masuk ke semester ini.</small>
+            </div>
+
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-bottom:20px;">
                 <div>
                     <label style="display:block; font-weight:600; margin-bottom:7px;">Guru *</label>
@@ -94,6 +109,7 @@
             </div>
         </div>
     </form>
+    
     {{-- POPUP BERHASIL TAMBAH PENGAJARAN --}}
     @if(session('success'))
         <div class="success-modal-overlay" id="successModal">
@@ -214,19 +230,18 @@
             const selectGuru = document.getElementById('select-guru');
             const selectMapel = document.getElementById('select-mapel');
 
-            selectGuru.addEventListener('change', function () {
-                // Ambil mapel_id dari atribut data-mapel pada opsi yang dipilih
-                const selectedOption = this.options[this.selectedIndex];
-                const mapelId = selectedOption.getAttribute('data-mapel');
+            if(selectGuru) {
+                selectGuru.addEventListener('change', function () {
+                    const selectedOption = this.options[this.selectedIndex];
+                    const mapelId = selectedOption.getAttribute('data-mapel');
 
-                if (mapelId) {
-                    // Ubah dropdown mapel sesuai dengan mapel linear guru
-                    selectMapel.value = mapelId;
-                } else {
-                    // Jika tidak ada guru yang dipilih (kosongkan)
-                    selectMapel.value = "";
-                }
-            });
+                    if (mapelId) {
+                        selectMapel.value = mapelId;
+                    } else {
+                        selectMapel.value = "";
+                    }
+                });
+            }
         });
     </script>
 @endpush

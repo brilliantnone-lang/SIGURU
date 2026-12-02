@@ -43,6 +43,19 @@
                         style="width:100%; padding:10px; border:1px solid #E1ECE6; border-radius:5px;">
                 </div>
             </div>
+            {{-- Tambahan: Tanggal Mulai & Selesai --}}
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-bottom:20px;">
+                <div>
+                    <label style="display:block; font-weight:600; margin-bottom:7px;">Tanggal Mulai *</label>
+                    <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai') }}" required
+                        style="width:100%; padding:10px; border:1px solid #E1ECE6; border-radius:5px;">
+                </div>
+                <div>
+                    <label style="display:block; font-weight:600; margin-bottom:7px;">Tanggal Selesai *</label>
+                    <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai') }}" required
+                        style="width:100%; padding:10px; border:1px solid #E1ECE6; border-radius:5px;">
+                </div>
+            </div>
 
             <div style="margin-bottom:20px;">
                 <label style="display:block; font-weight:600; margin-bottom:7px;">Logo Sekolah</label>

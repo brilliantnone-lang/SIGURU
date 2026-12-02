@@ -28,7 +28,6 @@
                     <thead>
                         <tr>
                             <th>Tahun Ajaran</th>
-                            <th>Semester</th>
                             <th>Periode Aktif</th>
                             <th>File</th>
                             <th>Aksi</th>
@@ -38,9 +37,6 @@
                         @forelse($kalenders as $k)
                             <tr>
                                 <td><strong>{{ $k->tahun_ajaran }}</strong></td>
-                                <td><span
-                                        style="background:#E1ECE6; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:600;">{{ $k->semester }}</span>
-                                </td>
                                 <td style="font-size:11px;">
                                     {{ $k->tanggal_mulai->format('d M Y') }} - {{ $k->tanggal_selesai->format('d M Y') }}
                                 </td>

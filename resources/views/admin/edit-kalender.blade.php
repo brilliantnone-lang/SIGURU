@@ -28,16 +28,6 @@
                     <input type="text" name="tahun_ajaran" value="{{ old('tahun_ajaran', $kalender->tahun_ajaran) }}"
                         required style="width:100%; padding:10px; border:1px solid #E1ECE6; border-radius:5px;">
                 </div>
-                <div>
-                    <label style="display:block; font-weight:600; margin-bottom:7px;">Semester *</label>
-                    <select name="semester" required
-                        style="width:100%; padding:10px; border:1px solid #E1ECE6; border-radius:5px;">
-                        <option value="Ganjil" {{ old('semester', $kalender->semester) == 'Ganjil' ? 'selected' : '' }}>Ganjil
-                        </option>
-                        <option value="Genap" {{ old('semester', $kalender->semester) == 'Genap' ? 'selected' : '' }}>Genap
-                        </option>
-                    </select>
-                </div>
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-bottom:20px;">
