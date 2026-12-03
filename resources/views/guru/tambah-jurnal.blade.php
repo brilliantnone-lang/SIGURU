@@ -301,6 +301,7 @@
         gap: 7px;
         margin-top: 7px;
     }
+
     /* UPLOAD FOTO KEGIATAN */
     .upload-box {
         display: flex;
@@ -607,30 +608,30 @@
 </style>
 
 <div class="jurnal-page">
-        @if(session('jurnal_created'))
-        <div class="success-modal-overlay" id="successModal">
-            <div class="success-modal">
-                <div class="success-modal-header"></div>
+    @if(session('jurnal_created'))
+    <div class="success-modal-overlay" id="successModal">
+        <div class="success-modal">
+            <div class="success-modal-header"></div>
 
-                <div class="success-modal-content">
-                    <div class="success-icon">
-                        <i class="bi bi-check-lg"></i>
-                    </div>
-
-                    <h3>Jurnal Berhasil Ditambahkan</h3>
-
-                    <p>
-                        Jurnal harian berhasil disimpan dan tercatat dalam sistem.
-                    </p>
-
-                    <button type="button"
-                            class="success-modal-button"
-                            onclick="closeSuccessModal()">
-                        Oke
-                    </button>
+            <div class="success-modal-content">
+                <div class="success-icon">
+                    <i class="bi bi-check-lg"></i>
                 </div>
+
+                <h3>Jurnal Berhasil Ditambahkan</h3>
+
+                <p>
+                    Jurnal harian berhasil disimpan dan tercatat dalam sistem.
+                </p>
+
+                <button type="button"
+                    class="success-modal-button"
+                    onclick="closeSuccessModal()">
+                    Oke
+                </button>
             </div>
         </div>
+    </div>
     @endif
 
     <header class="jurnal-header">
@@ -864,10 +865,8 @@
                         readonly>
                 </div>
 
-                <div
-                    class="jurnal-field full"
-                    id="alasanContainer"
-                    style="{{ old('status_penyelesaian') === 'belum_selesai' ? '' : 'display:none;' }}">
+                {{-- PERBAIKAN 1: HAPUS INLINE STYLE, KITA ATUR FULL LEWAT JS --}}
+                <div class="jurnal-field full" id="alasanContainer">
                     <label for="alasan_belum_selesai">Alasan Belum Tuntas</label>
                     <textarea
                         name="alasan_belum_selesai"
@@ -1075,17 +1074,17 @@
             toggleFieldPengganti();
         }
 
-        // 🔧 Fungsi baru: sembunyikan field saat "Saya yang Digantikan"
         function toggleFieldPengganti() {
-            const isPengganti = selectedValue('status_mengajar') === 'pengganti';
-            const isDigantikan = isPengganti && selectedValue('jenis_penggantian') === 'saya_digantikan';
+            const statusMengajar = selectedValue('status_mengajar');
+            const jenisPenggantian = selectedValue('jenis_penggantian');
 
-            // Tampilkan info panel
+            // Field hanya disembunyikan jika statusnya 'pengganti' DAN jenisnya 'saya_digantikan'
+            const isDigantikan = (statusMengajar === 'pengganti' && jenisPenggantian === 'saya_digantikan');
+
             if (infoDigantikan) {
                 infoDigantikan.style.display = isDigantikan ? 'block' : 'none';
             }
 
-            // Daftar field yang disembunyikan
             const fieldIds = [
                 'fieldPokokBahasan',
                 'fieldStatusPenyelesaian',
@@ -1106,7 +1105,17 @@
                         inp.removeAttribute('required');
                     });
                 } else {
-                    el.style.display = '';
+                    // Gunakan 'grid' jika elemen memiliki kelas 'full', jika tidak gunakan 'block'
+                    if (el.classList.contains('full')) {
+                        el.style.display = 'grid';
+                    } else {
+                        el.style.display = 'block';
+                    }
+
+                    if (id === 'alasanContainer') {
+                        updateAlasan();
+                    }
+
                     el.querySelectorAll('[data-was-required="1"]').forEach(inp => {
                         inp.setAttribute('required', 'required');
                         delete inp.dataset.wasRequired;
@@ -1120,7 +1129,10 @@
         });
 
         document.querySelectorAll('input[name="jenis_penggantian"]').forEach(input => {
-            input.addEventListener('change', updateLabelGuru);
+            input.addEventListener('change', function() {
+                updateLabelGuru();
+                toggleFieldPengganti(); // Pastikan fungsi ini dipanggil di sini
+            });
         });
 
         /* FILTER JADWAL BERDASARKAN KELAS */
@@ -1181,9 +1193,13 @@
         const statusPenyelesaian = document.getElementById('status_penyelesaian');
         const alasanContainer = document.getElementById('alasanContainer');
 
+        // 🔧 PERBAIKAN 1: Memaksa 'block' atau 'none' secara eksplisit
         function updateAlasan() {
-            alasanContainer.style.display =
-                statusPenyelesaian.value === 'belum_selesai' ? '' : 'none';
+            if (statusPenyelesaian.value === 'belum_selesai') {
+                alasanContainer.style.display = 'block';
+            } else {
+                alasanContainer.style.display = 'none';
+            }
         }
 
         statusPenyelesaian.addEventListener('change', updateAlasan);
@@ -1222,10 +1238,14 @@
                     route('guru.get-murid', ['jadwal_id' => '__ID__'])
                 );
 
+                // ✅ Ambil nilai tanggal dari input form
+                const tanggalVal = document.getElementById('tanggal').value;
+
+                // ✅ Kirim tanggal sebagai parameter ke URL AJAX
                 const url = templateUrl.replace(
                     '__ID__',
                     encodeURIComponent(jadwalId)
-                );
+                ) + '?tanggal=' + encodeURIComponent(tanggalVal);
 
                 const response = await fetch(url, {
                     headers: {
@@ -1564,7 +1584,7 @@
     });
 </script>
 <script>
-    window.closeSuccessModal = function () {
+    window.closeSuccessModal = function() {
         window.location.href = "{{ route('guru.jurnal-harian') }}";
     };
 </script>

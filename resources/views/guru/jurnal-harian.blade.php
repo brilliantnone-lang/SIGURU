@@ -13,7 +13,6 @@
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            {{-- 🔧 DIPERBAIKI: tombol menu jurnal penggantian --}}
             <a href="{{ route('guru.jurnal-penggantian') }}" class="btn-tambah-jurnal"
                 style="background:#fff; color:#39765f; border:1px solid #39765f;">
                 <i class="bi bi-people-fill"></i>
@@ -42,267 +41,253 @@
     </div>
     @endif
 
-    {{-- VALIDASI JURNAL --}}
-    <section class="jurnal-section validation-section">
+    @php
+    // 🔧 Cek semester aktif untuk membedakan status
+    $hariIni = \Carbon\Carbon::now()->format('Y-m-d');
+    $coverAktif = \App\Models\CoverJurnal::where('tanggal_mulai', '<=', $hariIni)
+        ->where('tanggal_selesai', '>=', $hariIni)
+        ->first();
+        $coverAktifId = $coverAktif ? $coverAktif->id : null;
+        @endphp
 
-        <div class="section-heading">
-            <div class="heading-icon">
-                <i class="bi bi-clipboard-check"></i>
+        {{-- VALIDASI JURNAL --}}
+        <section class="jurnal-section validation-section">
+
+            <div class="section-heading">
+                <div class="heading-icon">
+                    <i class="bi bi-clipboard-check"></i>
+                </div>
+
+                <div>
+                    <h3>Validasi Jurnal</h3>
+                    <p>Rekap status dan tindak lanjut jurnal Anda.</p>
+                </div>
             </div>
 
-            <div>
-                <h3>Validasi Jurnal</h3>
-                <p>Rekap status dan tindak lanjut jurnal Anda.</p>
-            </div>
-        </div>
+            <div class="table-responsive">
+                <table class="jurnal-table validation-table">
+                    <thead>
+                        <tr>
+                            <th>Semester</th>
+                            <th>Tahun Ajaran</th>
+                            <th>Status Jurnal</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
 
-        <div class="table-responsive">
-            <table class="jurnal-table validation-table">
-                <thead>
-                    <tr>
-                        <th>Semester</th>
-                        <th>Tahun Ajaran</th>
-                        <th>Status Jurnal</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
+                    <tbody>
+                        @php
+                        $kelompokValidasi = $jurnals->groupBy(function ($jurnal) {
+                        return $jurnal->cover_jurnal_id ?? 'tanpa-cover';
+                        });
+                        @endphp
 
-                <tbody>
-                    @php
-                    $kelompokValidasi = $jurnals->groupBy(function ($jurnal) {
-                    return $jurnal->cover_jurnal_id ?? 'tanpa-cover';
-                    });
-                    @endphp
+                        @forelse($kelompokValidasi as $kelompok)
+                        @php
+                        $jurnalPertama = $kelompok->first();
+                        $cover = $jurnalPertama->coverJurnal;
 
-                    @forelse($kelompokValidasi as $kelompok)
-                    @php
-                    $jurnalPertama = $kelompok->first();
-                    $cover = $jurnalPertama->coverJurnal;
+                        $jurnalRevisi = $kelompok->firstWhere('status_validasi', 'menunggu_revisi');
+                        $adaRevisi = $jurnalRevisi !== null;
+                        $semuaValid = $kelompok->every(fn($jurnal) => $jurnal->status_validasi === 'valid');
+                        $sudahRevisi = !$adaRevisi && $kelompok->contains('status_validasi', 'sudah_revisi');
+                        @endphp
 
-                    $jurnalRevisi = $kelompok->firstWhere('status_validasi', 'menunggu_revisi');
-                    $adaRevisi = $jurnalRevisi !== null;
-                    $semuaValid = $kelompok->every(fn($jurnal) => $jurnal->status_validasi === 'valid');
-                    $sudahRevisi = !$adaRevisi && $kelompok->contains('status_validasi', 'sudah_revisi');
-                    @endphp
+                        <tr>
+                            <td>{{ $cover->semester ?? '-' }}</td>
+                            <td>{{ $cover->tahun_ajaran ?? '-' }}</td>
 
-                    <tr>
-                        <td>{{ $cover->semester ?? '-' }}</td>
-                        <td>{{ $cover->tahun_ajaran ?? '-' }}</td>
-
-                        <td>
-                            @if($adaRevisi)
-                            <span class="validation-status status-revision">
-                                Perlu Revisi
-                            </span>
-                            @elseif($semuaValid)
-                            <span class="validation-status status-approved">
-                                Sudah Divalidasi
-                            </span>
-                            @elseif($sudahRevisi)
-                            <span class="validation-status status-revised">
-                                Sudah Direvisi
-                            </span>
-                            @else
-                            <span class="validation-status status-process">
-                                Sedang Berjalan
-                            </span>
-                            @endif
-                        </td>
-
-                        <td>
-                            <div class="validation-actions">
+                            <td>
                                 @if($adaRevisi)
-                                <a href="{{ route('guru.catatan-revisi', $jurnalRevisi->id) }}"
-                                    class="validation-action action-revision" title="Ikuti catatan perbaikan">
-                                    <i class="bi bi-pencil-square"></i>
-                                    <span>Ikuti Catatan Perbaikan</span>
-                                </a>
-                                @elseif($semuaValid && $jurnalPertama->cover_jurnal_id)
-                                <a href="{{ route('guru.export-jurnal-pdf', ['cover_id' => $jurnalPertama->cover_jurnal_id]) }}"
-                                    class="validation-action action-export" target="_blank" title="Ekspor PDF">
-                                    <i class="bi bi-file-earmark-pdf"></i>
-                                    <span>Ekspor PDF</span>
-                                </a>
+                                <span class="validation-status status-revision">Perlu Revisi</span>
                                 @elseif($semuaValid)
-                                <span class="validation-dash">-</span>
+                                <span class="validation-status status-approved">Sudah Divalidasi</span>
+                                @elseif($sudahRevisi)
+                                <span class="validation-status status-revised">Sudah Direvisi</span>
                                 @else
-                                <span class="validation-dash">-</span>
+                                {{-- 🔧 LOGIKA SEMESTER AKTIF VS LALU --}}
+                                @if($jurnalPertama->cover_jurnal_id == $coverAktifId)
+                                <span class="validation-status status-process">Sedang Berjalan</span>
+                                @else
+                                <span class="validation-status" style="background:#fef3c7; color:#92400e;">Belum Divalidasi</span>
                                 @endif
-                            </div>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="4" class="empty-validation">
-                            Belum ada jurnal untuk ditampilkan.
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
+                                @endif
+                            </td>
 
-    {{-- RIWAYAT JURNAL --}}
-    <section class="jurnal-section history-section">
+                            <td>
+                                <div class="validation-actions">
+                                    @if($adaRevisi)
+                                    <a href="{{ route('guru.catatan-revisi', $jurnalRevisi->id) }}"
+                                        class="validation-action action-revision" title="Ikuti catatan perbaikan">
+                                        <i class="bi bi-pencil-square"></i>
+                                        <span>Ikuti Catatan Perbaikan</span>
+                                    </a>
+                                    @elseif($semuaValid && $jurnalPertama->cover_jurnal_id)
+                                    <a href="{{ route('guru.export-jurnal-pdf', ['cover_id' => $jurnalPertama->cover_jurnal_id]) }}"
+                                        class="validation-action action-export" target="_blank" title="Ekspor PDF">
+                                        <i class="bi bi-file-earmark-pdf"></i>
+                                        <span>Ekspor PDF</span>
+                                    </a>
+                                    @elseif($semuaValid)
+                                    <span class="validation-dash">-</span>
+                                    @else
+                                    <span class="validation-dash">-</span>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="4" class="empty-validation">
+                                Belum ada jurnal untuk ditampilkan.
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-        <div class="section-heading history-heading">
-            <div class="heading-icon">
-                <i class="bi bi-journal-bookmark-fill"></i>
+        {{-- RIWAYAT JURNAL --}}
+        <section class="jurnal-section history-section">
+
+            <div class="section-heading history-heading">
+                <div class="heading-icon">
+                    <i class="bi bi-journal-bookmark-fill"></i>
+                </div>
+
+                <div>
+                    <h3>Riwayat Jurnal</h3>
+                    <p>{{ $jurnals->count() }} catatan jurnal tersimpan</p>
+                </div>
             </div>
 
-            <div>
-                <h3>Riwayat Jurnal</h3>
-                <p>{{ $jurnals->count() }} catatan jurnal tersimpan</p>
-            </div>
-        </div>
+            <div class="table-responsive">
+                <table class="jurnal-table history-table">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Kelas/Jam</th>
+                            <th>Pokok Bahasan</th>
+                            <th>Status</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
 
-        <div class="table-responsive">
-            <table class="jurnal-table history-table">
-                <thead>
-                    <tr>
-                        <th>Tanggal</th>
-                        <th>Kelas/Jam</th>
-                        <th>Pokok Bahasan</th>
-                        <th>Status</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
+                    <tbody>
+                        @php
+                        $guruLoginId = auth()->user()->guru->id ?? null;
+                        @endphp
 
-                <tbody>
-                    @php
-                    // 🔧 DIPERBAIKI: id guru login untuk cek hak akses
-                    $guruLoginId = auth()->user()->guru->id ?? null;
-                    @endphp
+                        @forelse($jurnals as $j)
+                        <tr>
+                            <td class="date-cell">
+                                {{ $j->tanggal ? \Carbon\Carbon::parse($j->tanggal)->translatedFormat('d M Y') : '-' }}
+                            </td>
 
-                    @forelse($jurnals as $j)
-                    <tr>
-                        <td class="date-cell">
-                            {{ $j->tanggal
-                                        ? \Carbon\Carbon::parse($j->tanggal)->translatedFormat('d M Y')
-                                        : '-' }}
-                        </td>
+                            <td class="class-cell">
+                                <strong>{{ $j->kelas->nama_kelas ?? '-' }}</strong>
+                                <small>
+                                    Jam ke {{ $j->jam_mulai_ke }}-{{ $j->jam_selesai_ke }}
+                                    {{ $j->jadwal->mataPelajaran->nama_mata_pelajaran ?? '' }}
+                                </small>
 
-                        <td class="class-cell">
-                            <strong>
-                                {{ $j->kelas->nama_kelas ?? '-' }}
-                            </strong>
-
-                            <small>
-                                Jam ke {{ $j->jam_mulai_ke }}-{{ $j->jam_selesai_ke }}
-                                {{ $j->jadwal->mataPelajaran->nama_mata_pelajaran ?? '' }}
-                            </small>
-
-                            {{-- 🔧 DIPERBAIKI: badge status penggantian --}}
-                            @if($j->status_penggantian === 'menunggu_diisi')
-                            <span class="history-status" style="background:#fef3c7; color:#92400e;">
-                                ⏳ Menunggu diisi {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
-                            </span>
-                            @elseif($j->status_penggantian === 'belum_direvisi')
-                            <span class="history-status" style="background:#dbeafe; color:#1d4ed8;">
-                                🔄 Perlu direvisi {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
-                            </span>
-                            @elseif($j->status_penggantian === 'selesai_diisi')
-                            <span class="history-status" style="background:#dcfce7; color:#166534;">
-                                ✅ Diisi oleh {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
-                            </span>
-                            @endif
-                        </td>
-
-                        <td class="topic-cell">
-                            {{ $j->pokok_bahasan }}
-                        </td>
-
-                        <td>
-                            @if($j->status_validasi === 'valid')
-                            <span class="history-status status-approved">
-                                Tuntas
-                            </span>
-                            @elseif($j->status_validasi === 'menunggu_revisi')
-                            <span class="history-status status-revision">
-                                Perlu Revisi
-                            </span>
-                            @elseif($j->status_validasi === 'sudah_revisi')
-                            <span class="history-status status-revised">
-                                Sudah Direvisi
-                            </span>
-                            @else
-                            <span class="history-status status-process">
-                                Sedang Berjalan
-                            </span>
-                            @endif
-                        </td>
-
-                        <td>
-                            @php
-                            $bolehEdit = false;
-
-                            if ($j->status_validasi !== 'valid') {
-                            if ($j->status_penggantian === 'menunggu_diisi') {
-                            // Hanya guru pengganti yang bisa isi
-                            $bolehEdit = $j->guru_pengganti_id === $guruLoginId;
-                            } else {
-                            // Jurnal biasa / selesai_diisi → pemilik atau pengganti
-                            $bolehEdit = ($j->guru_id === $guruLoginId)
-                            || ($j->guru_pengganti_id === $guruLoginId);
-                            }
-                            }
-                            @endphp
-
-                            <div class="history-actions">
-
-                                {{-- LIHAT JURNAL (selalu tersedia) --}}
-                                <a href="{{ route('guru.lihat-jurnal', $j->id) }}" class="icon-action action-detail"
-                                    title="Lihat jurnal" aria-label="Lihat jurnal">
-                                    <i class="bi bi-eye-fill"></i>
-                                </a>
-
-                                {{-- 🔧 DIPERBAIKI: EDIT hanya kalau berhak --}}
-                                @if($bolehEdit)
-                                <a href="{{ route('guru.edit-jurnal', $j->id) }}" class="icon-action action-edit"
-                                    title="Edit jurnal" aria-label="Edit jurnal">
-                                    <i class="bi bi-pencil-fill"></i>
-                                </a>
-
-                                {{-- HAPUS JURNAL --}}
-                                <form action="{{ route('guru.jurnal.destroy', $j->id) }}" method="POST"
-                                    class="delete-form" style="display:inline; margin:0; padding:0;">
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="button" class="icon-action action-delete" title="Hapus jurnal"
-                                        aria-label="Hapus jurnal" onclick="showDeleteModal(this)">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if($j->status_penggantian === 'menunggu_diisi')
+                                <span class="history-status" style="background:#fef3c7; color:#92400e;">
+                                    ⏳ Menunggu diisi {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
+                                </span>
+                                @elseif($j->status_penggantian === 'belum_direvisi')
+                                <span class="history-status" style="background:#dbeafe; color:#1d4ed8;">
+                                    🔄 Perlu direvisi {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
+                                </span>
+                                @elseif($j->status_penggantian === 'selesai_diisi')
+                                <span class="history-status" style="background:#dcfce7; color:#166534;">
+                                    ✅ Diisi oleh {{ $j->guruPengganti->user->name ?? 'guru pengganti' }}
+                                </span>
                                 @endif
+                            </td>
 
-                            </div>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="5" class="empty-history">
-                            <i class="bi bi-journal-x"></i>
-                            <strong>Belum ada jurnal</strong>
-                            <span>Silakan klik Tambah Jurnal untuk membuat catatan baru.</span>
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                            <td class="topic-cell">
+                                {{ $j->pokok_bahasan }}
+                            </td>
 
-        {{-- RINGKASAN BAWAH TABEL --}}
-        <div class="table-footer">
-            <span>
-                Menampilkan
-                {{ $jurnals->count() > 0 ? '1-' . $jurnals->count() : '0' }}
-                dari {{ $jurnals->count() }} jurnal
-            </span>
-        </div>
+                            <td>
+                                @if($j->status_validasi === 'valid')
+                                <span class="history-status status-approved">Tuntas</span>
+                                @elseif($j->status_validasi === 'menunggu_revisi')
+                                <span class="history-status status-revision">Perlu Revisi</span>
+                                @elseif($j->status_validasi === 'sudah_revisi')
+                                <span class="history-status status-revised">Sudah Direvisi</span>
+                                @else
+                                {{-- 🔧 LOGIKA SEMESTER AKTIF VS LALU --}}
+                                @if($j->cover_jurnal_id == $coverAktifId)
+                                <span class="history-status status-process">Sedang Berjalan</span>
+                                @else
+                                <span class="history-status" style="background:#fef3c7; color:#92400e;">Belum Divalidasi</span>
+                                @endif
+                                @endif
+                            </td>
 
-    </section>
+                            <td>
+                                @php
+                                $bolehEdit = false;
+
+                                if ($j->status_validasi !== 'valid') {
+                                if ($j->status_penggantian === 'menunggu_diisi') {
+                                $bolehEdit = $j->guru_pengganti_id === $guruLoginId;
+                                } else {
+                                $bolehEdit = ($j->guru_id === $guruLoginId)
+                                || ($j->guru_pengganti_id === $guruLoginId);
+                                }
+                                }
+                                @endphp
+
+                                <div class="history-actions">
+                                    <a href="{{ route('guru.lihat-jurnal', $j->id) }}" class="icon-action action-detail"
+                                        title="Lihat jurnal" aria-label="Lihat jurnal">
+                                        <i class="bi bi-eye-fill"></i>
+                                    </a>
+
+                                    @if($bolehEdit)
+                                    <a href="{{ route('guru.edit-jurnal', $j->id) }}" class="icon-action action-edit"
+                                        title="Edit jurnal" aria-label="Edit jurnal">
+                                        <i class="bi bi-pencil-fill"></i>
+                                    </a>
+
+                                    <form action="{{ route('guru.jurnal.destroy', $j->id) }}" method="POST"
+                                        class="delete-form" style="display:inline; margin:0; padding:0;">
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button type="button" class="icon-action action-delete" title="Hapus jurnal"
+                                            aria-label="Hapus jurnal" onclick="showDeleteModal(this)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="5" class="empty-history">
+                                <i class="bi bi-journal-x"></i>
+                                <strong>Belum ada jurnal</strong>
+                                <span>Silakan klik Tambah Jurnal untuk membuat catatan baru.</span>
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <span>
+                    Menampilkan {{ $jurnals->count() > 0 ? '1-' . $jurnals->count() : '0' }} dari {{ $jurnals->count() }} jurnal
+                </span>
+            </div>
+
+        </section>
 
 </div>
 
@@ -315,29 +300,22 @@
             <div class="delete-icon">
                 <i class="bi bi-trash"></i>
             </div>
-
             <h3>Hapus Jurnal?</h3>
-
             <p>Apakah kamu yakin ingin menghapus jurnal ini?</p>
 
             <div class="delete-modal-actions">
-                <button type="button" class="delete-cancel-button" onclick="closeDeleteModal()">
-                    Batal
-                </button>
-
-                <button type="button" class="delete-confirm-button" onclick="confirmDelete()">
-                    Hapus
-                </button>
+                <button type="button" class="delete-cancel-button" onclick="closeDeleteModal()">Batal</button>
+                <button type="button" class="delete-confirm-button" onclick="confirmDelete()">Hapus</button>
             </div>
         </div>
     </div>
 </div>
 
 <style>
+    /* (CSS TETAP SAMA SEPERTI SEBELUMNYA) */
     /* ============================
            HALAMAN JURNAL GURU
         ============================ */
-
     .jurnal-page {
         width: 100%;
         color: #222;
@@ -394,10 +372,6 @@
         color: #fff;
     }
 
-    /* ============================
-           NOTIFIKASI
-        ============================ */
-
     .jurnal-alert {
         display: flex;
         align-items: center;
@@ -420,10 +394,6 @@
         background: #fee2e2;
         border-color: #fecaca;
     }
-
-    /* ============================
-           KARTU SECTION
-        ============================ */
 
     .jurnal-section {
         width: 100%;
@@ -483,10 +453,6 @@
         font-size: 10px;
     }
 
-    /* ============================
-           TABEL
-        ============================ */
-
     .table-responsive {
         width: 100%;
         overflow-x: auto;
@@ -527,10 +493,6 @@
     .jurnal-table tbody tr:hover {
         background: #fbfdfb;
     }
-
-    /* ============================
-           VALIDASI JURNAL
-        ============================ */
 
     .validation-table th:first-child {
         width: 20%;
@@ -624,10 +586,6 @@
         color: #89938d !important;
         text-align: center;
     }
-
-    /* ============================
-           RIWAYAT JURNAL
-        ============================ */
 
     .history-heading {
         padding-top: 10px;
@@ -743,10 +701,6 @@
         color: #dc2626;
     }
 
-    /* ============================
-           KOSONG & FOOTER
-        ============================ */
-
     .empty-history {
         padding: 28px 15px !important;
         text-align: center;
@@ -784,10 +738,6 @@
         color: #737d76;
         font-size: 9px;
     }
-
-    /* ============================
-           POPUP KONFIRMASI HAPUS
-        ============================ */
 
     .delete-modal-overlay {
         position: fixed;
@@ -889,10 +839,6 @@
         }
     }
 
-    /* ============================
-           RESPONSIVE
-        ============================ */
-
     @media (max-width: 768px) {
         .jurnal-page-header h2 {
             font-size: 22px;
@@ -951,15 +897,11 @@
 
     function showDeleteModal(button) {
         selectedDeleteForm = button.closest('form');
-
-        const modal = document.getElementById('deleteModal');
-        modal.style.display = 'flex';
+        document.getElementById('deleteModal').style.display = 'flex';
     }
 
     function closeDeleteModal() {
-        const modal = document.getElementById('deleteModal');
-        modal.style.display = 'none';
-
+        document.getElementById('deleteModal').style.display = 'none';
         selectedDeleteForm = null;
     }
 
@@ -969,5 +911,4 @@
         }
     }
 </script>
-
 @endsection

@@ -3,6 +3,17 @@
 @section('title', 'Edit Jurnal Harian')
 
 @section('content')
+
+@php
+$absensiTersimpan = $jurnal->attendances ? $jurnal->attendances->mapWithKeys(function ($a) {
+    return [$a->murid_id => $a->status_kehadiran];
+})->toArray() : [];
+
+$muridsData = $murids->map(function ($m) {
+    return ['id' => $m->id, 'nama_siswa' => $m->nama_siswa];
+});
+@endphp
+
 <style>
     .jurnal-page {
         width: 100%;
@@ -913,6 +924,18 @@
                     <input type="text" id="jadwal_display" class="jurnal-control"
                         value="Jam ke-{{ $jurnal->jam_mulai_ke }}-{{ $jurnal->jam_selesai_ke }}" readonly>
                     <small class="field-help">Jam tidak bisa diubah.</small>
+                </div>
+
+                <div class="jurnal-field full" id="fieldPokokBahasan">
+                    <label for="pokok_bahasan">
+                        Pokok Bahasan/Materi <span class="required">*</span>
+                    </label>
+                    <textarea
+                        name="pokok_bahasan"
+                        id="pokok_bahasan"
+                        class="jurnal-control"
+                        placeholder="Tuliskan pokok bahasan yang diajarkan"
+                        required>{{ old('pokok_bahasan', (str_contains($jurnal->pokok_bahasan ?? '', 'Menunggu diisi') ? '' : $jurnal->pokok_bahasan)) }}</textarea>
                 </div>
 
                 {{-- 🔧 STATUS PENYELESAIAN --}}

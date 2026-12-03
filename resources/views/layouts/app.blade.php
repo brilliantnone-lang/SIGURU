@@ -525,13 +525,14 @@
         }
 
         // Tutup popup jika pengguna mengeklik area luar modal
-        document.getElementById('logoutModal').addEventListener('click', function (event) {
+        document.getElementById('logoutModal').addEventListener('click', function(event) {
             if (event.target === this) {
                 closeLogoutModal();
             }
         });
     </script>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @stack('scripts')
 
 </body>

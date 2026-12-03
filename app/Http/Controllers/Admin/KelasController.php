@@ -10,7 +10,11 @@ class KelasController extends Controller
 {
     public function index()
     {
-        $kelas = Kelas::orderBy('nama_kelas', 'asc')->get();
+        // 🔧 TAMBAHAN: withCount('murid') untuk menghitung jumlah siswa di tiap kelas
+        $kelas = Kelas::withCount('murid')
+            ->orderBy('nama_kelas', 'asc')
+            ->get();
+            
         return view('admin.data-kelas', compact('kelas'));
     }
 

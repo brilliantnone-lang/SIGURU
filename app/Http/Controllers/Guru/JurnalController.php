@@ -181,10 +181,10 @@ class JurnalController extends Controller
         // 🔧 PERBAIKAN: Simpan Absensi Otomatis Set Hadir
         if ($statusPenggantian !== 'menunggu_diisi') {
             $semuaMurid = Murid::where('kelas_id', $jurnal->kelas_id)->pluck('id')->toArray();
-            
+
             foreach ($semuaMurid as $idMurid) {
                 $status = $request->absensi[$idMurid] ?? 'hadir'; // Default: hadir
-                
+
                 Attendance::updateOrCreate(
                     ['journal_id' => $jurnal->id, 'murid_id' => $idMurid],
                     ['status_kehadiran' => $status]
@@ -238,7 +238,7 @@ class JurnalController extends Controller
                 ->with('error', 'Jurnal yang sudah tervalidasi tidak bisa diedit.');
         }
 
-        // Cek hak akses
+        // Cek hak akses (biarkan sama seperti kode aslimu)
         if ($jurnal->status_penggantian === 'menunggu_diisi') {
             if ($jurnal->guru_pengganti_id !== $guru->id) {
                 return redirect()->route('guru.jurnal-harian')
@@ -251,6 +251,23 @@ class JurnalController extends Controller
             if (! $bolehAkses) {
                 return redirect()->route('guru.jurnal-harian')
                     ->with('error', 'Anda tidak berhak mengedit jurnal ini.');
+            }
+        }
+
+        // 🔧 TAMBAHAN: Jika jurnal ini belum punya data absensi (misal jurnal pengganti),
+        // ambil otomatis dari jurnal sesi sebelumnya di kelas & tanggal yang sama!
+        if ($jurnal->attendances->isEmpty()) {
+            $jurnalSebelumnya = Journal::where('kelas_id', $jurnal->kelas_id)
+                ->where('tanggal', $jurnal->tanggal)
+                ->where('id', '!=', $jurnal->id)
+                ->whereHas('attendances')
+                ->orderBy('jam_mulai_ke', 'desc')
+                ->with('attendances')
+                ->first();
+
+            if ($jurnalSebelumnya) {
+                // Pinjamkan relasi absensi sesi sebelumnya ke tampilan edit ini
+                $jurnal->setRelation('attendances', $jurnalSebelumnya->attendances);
             }
         }
 
@@ -370,10 +387,10 @@ class JurnalController extends Controller
 
         // 🔧 PERBAIKAN: Simpan Absensi Otomatis Set Hadir (Saat Update)
         $semuaMurid = Murid::where('kelas_id', $jurnal->kelas_id)->pluck('id')->toArray();
-        
+
         foreach ($semuaMurid as $idMurid) {
             $status = $request->absensi[$idMurid] ?? 'hadir'; // Default: hadir
-            
+
             Attendance::updateOrCreate(
                 ['journal_id' => $jurnal->id, 'murid_id' => $idMurid],
                 ['status_kehadiran' => $status]
@@ -405,9 +422,9 @@ class JurnalController extends Controller
     }
 
     // ============================================================
-    // GET MURID (AJAX)
+    // GET MURID (AJAX) - Diperbarui agar bisa lintas guru di kelas & tanggal yang sama
     // ============================================================
-    public function getMurid($jadwal_id)
+    public function getMurid(Request $request, $jadwal_id)
     {
         $guru = Guru::where('user_id', Auth::id())->firstOrFail();
         $jadwal = Jadwal::where('guru_id', $guru->id)
@@ -418,11 +435,14 @@ class JurnalController extends Controller
             ->orderBy('nama_siswa', 'asc')
             ->get(['id', 'nama_siswa']);
 
+        // Ambil tanggal dari parameter request AJAX, fallback ke hari ini jika kosong
+        $tanggalDipilih = $request->input('tanggal', Carbon::now()->format('Y-m-d'));
+
+        // Mencari jurnal sebelumnya di kelas dan tanggal yang sama (tanpa membatasi guru_id)
         $lastJurnal = Journal::where('kelas_id', $jadwal->kelas_id)
-            ->where('guru_id', $guru->id)
-            ->where('tanggal', Carbon::now()->format('Y-m-d'))
+            ->where('tanggal', $tanggalDipilih)
             ->whereHas('attendances')
-            ->orderBy('id', 'desc')
+            ->orderBy('jam_mulai_ke', 'desc')
             ->first();
 
         $lastAttendance = [];

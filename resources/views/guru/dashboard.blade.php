@@ -14,6 +14,23 @@
         </div>
     </div>
 
+    {{-- BLOK PEMBERITAHUAN EVENT HARI INI --}}
+    @if(isset($eventHariIni) && $eventHariIni->count() > 0)
+    <div style="background:#eff9f4; border:1px solid #b9d9c8; padding:15px; border-radius:11px; margin-bottom:20px; display:flex; gap:12px; align-items:center;">
+        <div style="background:#d8eee2; color:#299b6b; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px;">
+            <i class="bi bi-calendar-event-fill"></i>
+        </div>
+        <div>
+            <h5 style="margin:0 0 3px; color:#0A4C2E; font-weight:700; font-size:14px;">Info Event Sekolah</h5>
+            @foreach($eventHariIni as $ev)
+            <div style="font-size:12px; color:#39765f;">
+                Anda terlibat dalam kegiatan: <strong>{{ $ev->nama_event }}</strong>. Jadwal mengajar reguler di jam tersebut ditiadakan.
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     {{-- Statistik --}}
     <div class="dashboard-stats">
         <div class="stat-card">
@@ -103,7 +120,13 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="4" style="text-align:center; padding:30px; color:#888;">Tidak ada jadwal mengajar hari ini.</td>
+                        <td colspan="4" style="text-align:center; padding:30px; color:#888;">
+                            @if(isset($eventHariIni) && $eventHariIni->count() > 0)
+                            Tidak ada jadwal mengajar karena Anda mengikuti Event Sekolah.
+                            @else
+                            Tidak ada jadwal mengajar hari ini.
+                            @endif
+                        </td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -111,7 +134,7 @@
         </div>
     </div>
 
-    {{-- Pengingat Jurnal — Daftar Jurnal Terlewat --}}
+    {{-- PENGINGAT JURNAL (SEMESTER AKTIF) --}}
     @if($pengingat->count() > 0)
     <div class="reminder-card">
         <div class="reminder-header">
@@ -163,13 +186,58 @@
     </div>
     @endif
 
+    {{-- PENGINGAT JURNAL (SEMESTER LALU) --}}
+    @if(isset($pengingatLalu) && $pengingatLalu->count() > 0)
+    <div class="reminder-card" style="border-color: #fca5a5; margin-top: 20px;">
+        <div class="reminder-header" style="background: #fef2f2; border-bottom-color: #fca5a5;">
+            <div class="reminder-header-icon" style="background: #ef4444; color: #fff;">
+                <i class="bi bi-exclamation-octagon-fill"></i>
+            </div>
+            <div class="reminder-header-text">
+                <h3 style="color: #991b1b;">Pengingat Jurnal Semester Lalu</h3>
+                <p style="color: #b91c1c;">Anda memiliki <strong>{{ $pengingatLalu->count() }}</strong> jurnal terlewat dari semester sebelumnya. Mohon segera dilengkapi!</p>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="reminder-table">
+                <thead style="background: #fef2f2;">
+                    <tr>
+                        <th style="color: #991b1b; border-bottom-color: #fca5a5;">Tanggal</th>
+                        <th style="color: #991b1b; border-bottom-color: #fca5a5;">Semester</th>
+                        <th style="color: #991b1b; border-bottom-color: #fca5a5;">Kelas</th>
+                        <th style="color: #991b1b; border-bottom-color: #fca5a5;">Mata Pelajaran</th>
+                        <th style="color: #991b1b; border-bottom-color: #fca5a5;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($pengingatLalu as $pl)
+                    <tr>
+                        <td class="reminder-date">
+                            <strong style="color: #b91c1c;">{{ \Carbon\Carbon::parse($pl->tanggal)->translatedFormat('d M Y') }}</strong>
+                        </td>
+                        <td><span style="font-size: 10px; background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 4px;">{{ $pl->semester }}</span></td>
+                        <td><strong>{{ $pl->kelas }}</strong></td>
+                        <td>{{ $pl->mapel }}</td>
+                        <td>
+                            <a href="{{ route('guru.tambah-jurnal', ['tanggal' => $pl->tanggal, 'jadwal_id' => $pl->jadwal_id]) }}" class="reminder-fill-btn" style="background: #fca5a5; border-color: #ef4444; color: #7f1d1d;">
+                                Isi Jurnal <i class="bi bi-arrow-right"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
 </div>
 
 <style>
     /* ============================
-   PENGINGAT JURNAL (TABEL)
-============================ */
-
+       PENGINGAT JURNAL (TABEL)
+    ============================ */
     .reminder-card {
         background: #fff;
         border: 1px solid #ffdcac;
@@ -290,7 +358,6 @@
         color: #8f3d00;
     }
 
-    /* Responsive */
     @media (max-width: 760px) {
         .reminder-header {
             align-items: flex-start;
@@ -582,60 +649,6 @@
         filter: brightness(.96);
     }
 
-    .journal-reminder {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px 18px;
-        background: #fff8ef;
-        border: 1px solid #ffdcac;
-        border-radius: 11px;
-        box-shadow: 0 2px 3px rgba(0, 0, 0, .15);
-        color: #b65300;
-    }
-
-    .reminder-icon {
-        width: 35px;
-        height: 35px;
-        min-width: 35px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        border-radius: 9px;
-        background: #ffbf66;
-        color: #9c5a00;
-        font-size: 19px;
-    }
-
-    .reminder-text {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .reminder-text h3 {
-        margin: 0 0 3px;
-        font-size: 18px;
-        font-weight: 650;
-        color: #b65300;
-    }
-
-    .reminder-text p {
-        margin: 0;
-        font-size: 10px;
-        color: #c88b55;
-    }
-
-    .reminder-action {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        color: #b65300;
-        font-size: 14px;
-        font-weight: 650;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-
     @media (max-width: 1050px) {
         .dashboard-stats {
             gap: 12px;
@@ -678,19 +691,6 @@
 
         .schedule-table {
             min-width: 700px;
-        }
-
-        .journal-reminder {
-            align-items: flex-start;
-            flex-wrap: wrap;
-        }
-
-        .reminder-text {
-            flex-basis: calc(100% - 55px);
-        }
-
-        .reminder-action {
-            margin-left: 45px;
         }
     }
 </style>

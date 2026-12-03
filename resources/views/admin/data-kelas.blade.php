@@ -34,7 +34,7 @@
                     <tr>
                         <th>No</th>
                         <th>Kelas</th>
-                        <th>Kapasitas</th>
+                        <th>Jumlah Siswa</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -43,7 +43,7 @@
                         <tr>
                             <td>{{ $i + 1 }}</td>
                             <td>{{ $k->nama_kelas }}</td>
-                            <td>{{ $k->kapasitas }} Siswa</td>
+                            <td>{{ $k->murid_count }} Siswa</td>
                             <td>
                                 <div class="kelas-actions">
                                     {{-- Tambah Siswa --}}
