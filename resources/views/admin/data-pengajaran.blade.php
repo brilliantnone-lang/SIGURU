@@ -27,6 +27,84 @@
 </div>
 @endif
 
+@php
+    // Data asli tetap dipakai untuk membentuk pilihan filter.
+    $jadwalAsli = collect($jadwal ?? []);
+
+    $semesterOptions = $jadwalAsli
+        ->filter(fn ($item) => $item->coverJurnal)
+        ->map(fn ($item) => [
+            'value' => $item->coverJurnal->tahun_ajaran . '|' . $item->coverJurnal->semester,
+            'label' => $item->coverJurnal->tahun_ajaran . ' - ' . $item->coverJurnal->semester,
+        ])
+        ->unique('value')
+        ->values();
+
+    $guruOptions = $jadwalAsli
+        ->filter(fn ($item) => $item->guru && $item->guru->user)
+        ->map(fn ($item) => [
+            'value' => $item->guru->id,
+            'label' => $item->guru->user->name,
+        ])
+        ->unique('value')
+        ->sortBy('label')
+        ->values();
+
+    $filterSemester = request('semester', '');
+    $filterGuru = request('guru', '');
+
+    $jadwalTampil = $jadwalAsli
+        ->filter(function ($item) use ($filterSemester, $filterGuru) {
+            $semesterItem = $item->coverJurnal
+                ? $item->coverJurnal->tahun_ajaran . '|' . $item->coverJurnal->semester
+                : '';
+
+            $guruItem = $item->guru ? (string) $item->guru->id : '';
+
+            if ($filterSemester !== '' && $semesterItem !== $filterSemester) {
+                return false;
+            }
+
+            if ($filterGuru !== '' && $guruItem !== (string) $filterGuru) {
+                return false;
+            }
+
+            return true;
+        })
+        ->values();
+@endphp
+
+{{-- Filter Data Pengajaran: mengikuti layout filter Rekapitulasi Absensi --}}
+<form action="{{ url()->current() }}" method="GET" class="rekap-filter pengajaran-filter">
+    <div class="filter-field">
+        <label for="filter-semester">Semester</label>
+        <select id="filter-semester" name="semester">
+            <option value="">Semua Semester</option>
+            @foreach($semesterOptions as $semesterOption)
+                <option value="{{ $semesterOption['value'] }}" {{ $filterSemester === $semesterOption['value'] ? 'selected' : '' }}>
+                    {{ $semesterOption['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="filter-field">
+        <label for="filter-guru">Guru</label>
+        <select id="filter-guru" name="guru">
+            <option value="">Semua Guru</option>
+            @foreach($guruOptions as $guruOption)
+                <option value="{{ $guruOption['value'] }}" {{ (string) $filterGuru === (string) $guruOption['value'] ? 'selected' : '' }}>
+                    {{ $guruOption['label'] }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+
+    <button type="submit" class="bahan-filter-button">
+        <i class="bi bi-search"></i> Tampilkan
+    </button>
+</form>
+
 <div class="pengajaran-table-card">
     <div class="pengajaran-table-wrap">
         <table class="pengajaran-table">
@@ -42,7 +120,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($jadwal ?? [] as $j)
+                @forelse($jadwalTampil as $j)
                 <tr>
                     <td style="font-weight:600; color:#0A4C2E;">
                         @if($j->coverJurnal)
@@ -82,7 +160,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" style="text-align:center; padding:40px; color:#888;">Belum ada data pengajaran.
+                    <td colspan="7" style="text-align:center; padding:40px; color:#888;">Belum ada data pengajaran.
                         Silakan tambah baru.</td>
                 </tr>
                 @endforelse
@@ -91,7 +169,7 @@
     </div>
 
     <div class="pengajaran-table-footer">
-        <span>Menampilkan {{ count($jadwal ?? []) }} data pengajaran</span>
+        <span>Menampilkan {{ $jadwalTampil->count() }} dari {{ $jadwalAsli->count() }} data pengajaran</span>
     </div>
 </div>
 
@@ -125,6 +203,96 @@
 
 @push('styles')
 <style>
+    /* Filter dengan konsep dan tampilan yang sama seperti Rekapitulasi Absensi */
+    .pengajaran-filter {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding: 12px;
+        background: #fff;
+        border: 1px solid #e0e7e4;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(27, 55, 43, 0.05);
+    }
+
+    .pengajaran-filter .filter-field {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 5px;
+    }
+
+    .pengajaran-filter .filter-field label {
+        color: #40534b;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .pengajaran-filter .filter-field select {
+        width: 100%;
+        min-width: 0;
+        height: 34px;
+        padding: 0 9px;
+        color: #46574f;
+        background: #fff;
+        border: 1px solid #dce4e0;
+        border-radius: 5px;
+        font: inherit;
+        font-size: 11px;
+        outline: none;
+    }
+
+    .pengajaran-filter .filter-field select:focus {
+        border-color: #24734e;
+        box-shadow: 0 0 0 2px rgba(36, 115, 78, 0.1);
+    }
+
+    .pengajaran-filter .bahan-filter-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: 95px;
+        height: 34px;
+        padding: 0 13px;
+        color: #fff;
+        background: #145b3c;
+        border: none;
+        border-radius: 5px;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pengajaran-filter .bahan-filter-button:hover {
+        background: #10482f;
+    }
+
+    @media (max-width: 900px) {
+        .pengajaran-filter {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .pengajaran-filter .bahan-filter-button {
+            grid-column: 1 / -1;
+            justify-self: start;
+        }
+    }
+
+    @media (max-width: 520px) {
+        .pengajaran-filter {
+            grid-template-columns: 1fr;
+        }
+
+        .pengajaran-filter .bahan-filter-button {
+            grid-column: auto;
+            width: 100%;
+        }
+    }
+
     /* ====== CSS khusus halaman Data Pengajaran ====== */
 
     /* HEADER - MENGIKUTI STANDAR DATA COVER */

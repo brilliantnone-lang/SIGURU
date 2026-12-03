@@ -13,12 +13,12 @@
     {{-- Filter --}}
     <form action="{{ route('admin.rekap-absensi.index') }}" method="GET" class="rekap-filter">
         <div class="filter-field">
-            <label for="filter-tanggal">Tanggal (Opsional)</label>
+            <label for="filter-tanggal">Tanggal</label>
             <input type="date" id="filter-tanggal" name="tanggal" value="{{ $tanggal }}">
         </div>
 
         <div class="filter-field">
-            <label for="filter-kelas">Kelas (Opsional)</label>
+            <label for="filter-kelas">Kelas</label>
             <select id="filter-kelas" name="kelas_id">
                 <option value="">Semua Kelas</option>
                 @foreach($kelas as $k)
@@ -30,7 +30,7 @@
         </div>
 
         <div class="filter-field">
-            <label for="filter-status">Status Kehadiran (Opsional)</label>
+            <label for="filter-status">Status Kehadiran</label>
             <select id="filter-status" name="status">
                 <option value="">Semua Status</option>
                 <option value="hadir" {{ $status == 'hadir' ? 'selected' : '' }}>Hadir</option>
